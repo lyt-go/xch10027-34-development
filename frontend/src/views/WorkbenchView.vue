@@ -46,6 +46,119 @@
         </article>
       </div>
     </div>
+    <!-- 复测覆盖工作视图 -->
+    <div v-if="meta.key === 'retest_coverage'" class="retest-panel">
+      <h3 class="dash-title">复测覆盖工作视图</h3>
+      <div class="retest-toolbar">
+        <label class="retest-map-picker">
+          图幅编号
+          <select v-model="retestMapId" data-testid="retest-map-select" @change="loadRetestView()">
+            <option v-for="m in retestMaps" :key="m.图幅编号" :value="m.图幅编号">
+              {{ m.图幅编号 }}（{{ m.关联海域 }}）
+            </option>
+          </select>
+        </label>
+        <template v-if="retestView">
+          <span>关联海域：<strong>{{ retestView.关联海域 || '—' }}</strong></span>
+          <span>当前图幅：<strong>{{ retestView.当前图幅 || '—' }}</strong></span>
+          <span>图幅版本：{{ retestView.图幅版本.join(' / ') || '—' }}</span>
+        </template>
+      </div>
+      <div v-if="retestView" class="retest-grid">
+        <section class="retest-block covered">
+          <h4>已测范围（采用者 / 水质样本）</h4>
+          <ul>
+            <li v-for="(c, i) in retestView.已测范围" :key="i">
+              <strong>{{ c.圈选范围 }}</strong>（{{ c.图幅版本 }}）
+              采用者：{{ c.采用者 || '—' }}｜样本：#{{ c.水质样本 ?? '—' }}｜{{ c.派单编号 }}
+            </li>
+            <li v-if="!retestView.已测范围.length" class="empty-line">暂无已测范围</li>
+          </ul>
+        </section>
+        <section class="retest-block remaining">
+          <h4>余下范围（缺测）</h4>
+          <ul>
+            <li v-for="(r, i) in retestView.余下范围" :key="i">
+              <strong>{{ r.圈选范围 }}</strong>（{{ r.图幅版本 }}）{{ r.status }}｜{{ r.采样时段 }}
+            </li>
+            <li v-if="!retestView.余下范围.length" class="empty-line">无缺测范围</li>
+          </ul>
+        </section>
+        <section class="retest-block todo">
+          <h4>待办派单</h4>
+          <ul>
+            <li v-for="(t, i) in retestView.待办" :key="i">
+              {{ t.派单编号 }}｜{{ t.圈选范围 }}（{{ t.图幅版本 }}）{{ t.status }}<template v-if="t.领取班组">｜{{ t.领取班组 }}</template>
+            </li>
+            <li v-if="!retestView.待办.length" class="empty-line">无待办派单</li>
+          </ul>
+        </section>
+        <section class="retest-block conflict">
+          <h4>覆盖范围冲突</h4>
+          <ul>
+            <li v-for="(c, i) in retestView.冲突派单" :key="i">
+              {{ c.派单编号 }}｜{{ c.圈选范围 }}（{{ c.图幅版本 }}）{{ c.领取班组 || '未领取' }}｜{{ c.status }}
+            </li>
+            <li v-if="!retestView.冲突派单.length" class="empty-line">无冲突</li>
+          </ul>
+        </section>
+      </div>
+      <div v-if="retestView" class="retest-history">
+        <h4>历史圈选（旧边界留痕）</h4>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>派单编号</th><th>图幅版本</th><th>圈选范围</th><th>采样时段</th>
+              <th>领取班组</th><th>状态</th><th>采用者</th><th>采用样本</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(h, i) in retestView.历史圈选" :key="i">
+              <td>{{ h.派单编号 }}</td>
+              <td>{{ h.图幅版本 }}</td>
+              <td>{{ h.圈选范围 }}</td>
+              <td>{{ h.采样时段 }}</td>
+              <td>{{ h.领取班组 || '—' }}</td>
+              <td>{{ h.status }}</td>
+              <td>{{ h.采用者 || '—' }}</td>
+              <td>{{ h.采用样本 ?? '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <!-- 水质监测当班复测派单面板 -->
+    <div v-if="meta.key === 'water_quality'" class="retest-panel">
+      <h3 class="dash-title">当班海区复测派单</h3>
+      <form class="retest-toolbar" @submit.prevent="queryShiftOrders">
+        <label class="retest-map-picker">
+          班组
+          <input v-model="shiftName" data-testid="shift-input" placeholder="如：甲班" />
+        </label>
+        <button class="btn" data-testid="shift-query" type="submit">查询当班派单</button>
+        <span class="hint-text">按当班派单继续领取（复测覆盖视图）或在此登记时填「关联派单」回填</span>
+      </form>
+      <div v-if="shiftOrders" class="retest-grid">
+        <section class="retest-block todo">
+          <h4>当班已领取</h4>
+          <ul>
+            <li v-for="o in shiftOrders.当班派单" :key="o.id">
+              {{ o.派单编号 }}｜{{ o.图幅编号 }} {{ o.圈选范围 }}（{{ o.图幅版本 }}）{{ o.status }}<template v-if="o.采用样本">｜样本#{{ o.采用样本 }}</template>
+            </li>
+            <li v-if="!shiftOrders.当班派单.length" class="empty-line">当班暂无已领取派单</li>
+          </ul>
+        </section>
+        <section class="retest-block remaining">
+          <h4>可领取派单</h4>
+          <ul>
+            <li v-for="o in shiftOrders.可领取" :key="o.id">
+              {{ o.派单编号 }}｜{{ o.图幅编号 }} {{ o.圈选范围 }}（{{ o.图幅版本 }}）{{ o.采样时段 }}
+            </li>
+            <li v-if="!shiftOrders.可领取.length" class="empty-line">暂无可领取派单</li>
+          </ul>
+        </section>
+      </div>
+    </div>
     <!-- 站点地图面板 -->
     <div v-if="meta.key === 'station_register'" class="station-map-panel">
       <h3 class="dash-title">监测站点分布地图</h3>
@@ -103,7 +216,7 @@
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
-          <td class="cross-links-cell"><span class="cross-link-tag" v-for="(link, lk) in extractCrossLinks(row)" :key="String(lk)">{{ link }}</span></td>
+          <td class="cross-links-cell"><span class="cross-link-tag" v-for="(link, lk) in extractCrossLinks(row)" :key="String(lk)">{{ link }}</span><span v-if="row._conflict" class="conflict-tag">范围冲突</span></td>
           <td class="row-actions">
             <button
               v-for="action in meta.actions"
@@ -165,6 +278,11 @@ const {
   stationMapData,
   redTideData,
   redTideRisk,
+  retestMaps,
+  retestMapId,
+  retestView,
+  shiftName,
+  shiftOrders,
   stats,
   stationChains,
   statusSummary,
@@ -174,6 +292,9 @@ const {
   openCreate,
   submitCreate,
   runAction,
+  loadRetestView,
+  queryShiftOrders,
+  reload,
 } = useWorkbench(props.moduleKey)
 </script>
 
@@ -315,5 +436,88 @@ const {
 .cross-links-cell .cross-link-tag {
   display: block;
   margin: 1px 0;
+}
+.retest-panel {
+  background: linear-gradient(135deg, #eef7f0 0%, #f4faf6 100%);
+  border: 1px solid #c4e0cf;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.retest-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.retest-map-picker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  color: #1a5276;
+}
+.retest-map-picker select,
+.retest-map-picker input {
+  padding: 4px 8px;
+  border: 1px solid #b0cbe8;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.hint-text {
+  color: #7f8c8d;
+  font-size: 12px;
+}
+.retest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.retest-block {
+  background: #fff;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border-left: 3px solid #95a5a6;
+}
+.retest-block h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #1a5276;
+}
+.retest-block ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.retest-block.covered { border-left-color: #27ae60; }
+.retest-block.remaining { border-left-color: #e67e22; }
+.retest-block.todo { border-left-color: #3498db; }
+.retest-block.conflict { border-left-color: #e74c3c; }
+.empty-line { color: #95a5a6; list-style: none; }
+.retest-history {
+  background: #fff;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.retest-history h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #1a5276;
+}
+.conflict-tag {
+  display: inline-block;
+  background: #fde8e8;
+  color: #c0392b;
+  font-size: 10px;
+  padding: 1px 5px;
+  margin: 1px 2px;
+  border-radius: 3px;
+  white-space: nowrap;
 }
 </style>

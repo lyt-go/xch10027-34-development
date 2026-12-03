@@ -334,6 +334,95 @@ class CrossModule:
             })
         return {"stations": dashboard, "total": len(dashboard)}
 
+    # ── 复测覆盖工作视图 ─────────────────────────────────────
+
+    @staticmethod
+    def retest_coverage_view(store, map_id: str) -> dict:
+        """复测覆盖工作视图：按图幅核对已测与缺测范围，留痕旧圈选、领取人和采用样本。"""
+        from app.services.retest_coverage import conflict_slots
+
+        orders = [o for o in store.rows("retest_coverage") if o.get("图幅编号") == map_id]
+        by_id = sorted(orders, key=lambda o: o.get("id", 0))
+        versions: list[str] = []
+        for o in by_id:
+            v = str(o.get("图幅版本") or "")
+            if v and v not in versions:
+                versions.append(v)
+        current = versions[-1] if versions else ""
+        area = next((str(o.get("关联海域")) for o in by_id if o.get("关联海域")), "")
+
+        covered = []
+        for o in by_id:
+            if o.get("status") == "已覆盖":
+                covered.append({
+                    "圈选范围": o.get("圈选范围", ""),
+                    "采样时段": o.get("采样时段", ""),
+                    "图幅版本": o.get("图幅版本", ""),
+                    "派单编号": o.get("派单编号", ""),
+                    "采用者": o.get("采用者") or o.get("领取班组", ""),
+                    "水质样本": o.get("采用样本"),
+                })
+        todos = []
+        for o in by_id:
+            if o.get("status") in ("待领取", "已领取"):
+                todos.append({
+                    "派单编号": o.get("派单编号", ""),
+                    "圈选范围": o.get("圈选范围", ""),
+                    "图幅版本": o.get("图幅版本", ""),
+                    "采样时段": o.get("采样时段", ""),
+                    "status": o.get("status", ""),
+                    "领取班组": o.get("领取班组", ""),
+                })
+        remaining = []
+        seen_cells: set[tuple] = set()
+        for t in todos:
+            cell = (t["圈选范围"], t["图幅版本"])
+            if cell not in seen_cells:
+                seen_cells.add(cell)
+                remaining.append({
+                    "圈选范围": t["圈选范围"], "图幅版本": t["图幅版本"],
+                    "采样时段": t["采样时段"], "status": t["status"],
+                })
+        conflicts = conflict_slots(orders)
+        conflict_orders = [
+            {
+                "派单编号": o.get("派单编号", ""), "圈选范围": o.get("圈选范围", ""),
+                "图幅版本": o.get("图幅版本", ""), "采样时段": o.get("采样时段", ""),
+                "领取班组": o.get("领取班组", ""), "status": o.get("status", ""),
+            }
+            for o in by_id
+            if (str(o.get("图幅编号", "")), str(o.get("圈选范围", "")), str(o.get("采样时段", ""))) in conflicts
+        ]
+        history = [
+            {
+                "派单编号": o.get("派单编号", ""), "图幅版本": o.get("图幅版本", ""),
+                "圈选范围": o.get("圈选范围", ""), "采样时段": o.get("采样时段", ""),
+                "领取班组": o.get("领取班组", ""), "status": o.get("status", ""),
+                "采用者": o.get("采用者", ""), "采用样本": o.get("采用样本"),
+            }
+            for o in by_id
+        ]
+        return {
+            "图幅编号": map_id,
+            "关联海域": area,
+            "当前图幅": current,
+            "图幅版本": versions,
+            "派单总数": len(orders),
+            "已测范围": covered,
+            "余下范围": remaining,
+            "待办": todos,
+            "冲突派单": conflict_orders,
+            "历史圈选": history,
+        }
+
+    @staticmethod
+    def retest_orders_for_shift(store, shift: str) -> dict:
+        """水质工作台按当班查询：本班已领取的派单与仍可领取的派单。"""
+        rows = store.rows("retest_coverage")
+        mine = [o for o in rows if o.get("领取班组") == shift]
+        open_orders = [o for o in rows if o.get("status") == "待领取"]
+        return {"班组": shift, "当班派单": mine, "可领取": open_orders}
+
     @staticmethod
     def red_tide_panel(store) -> dict:
         active_alerts = [r for r in store.rows("red_tide_alert")

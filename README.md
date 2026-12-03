@@ -56,7 +56,8 @@ npm run dev
 | 底栖生物调查 | `benthos_survey` | 底栖生物记录 | 调查站点、底质类型、采样工具 |
 | 沉积物分析 | `sediment_analysis` | 沉积物样品 | 采样站点、采样深度、粒度组成 |
 | 营养盐监测 | `nutrient_monitor` | 营养盐数据 | 监测站点、硝酸盐浓度、磷酸盐浓度 |
-| 赤潮预警 | `red_tide_alert` | 赤潮记录 | 发生海域、优势藻种、藻密度 |
+| 赤潮预警 | `red_tide_alert` | 赤潮记录 | 预警编号、发生海域、优势藻种、藻密度 |
+| 复测覆盖 | `retest_coverage` | 复测派单 | 派单编号、图幅编号、圈选范围、领取班组 |
 | 海气观测 | `meteorological_obs` | 气象数据 | 观测站点、风速读数、风向数据 |
 | 海流测量 | `current_measure` | 海流数据 | 测量站点、流速数据、流向数据 |
 | 生物多样性评估 | `biodiversity_index` | 评估记录 | 评估区域、Shannon指数、Simpson指数 |
@@ -75,3 +76,5 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 动作接口可带 `remark` 备注（如复测派单领取时注明班组）。
+- 复测覆盖工作视图：`GET /api/analysis/retest-coverage/{图幅编号}` 核对已测/缺测/待办与历史圈选；水质登记填「关联派单」或用「回填复测」动作验收实测；赤潮「确认消散」只采用实际完成的覆盖范围，未办妥时返回剩余复测项。

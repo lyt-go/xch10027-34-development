@@ -38,10 +38,11 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  remark?: string,
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify(remark ? { action, remark } : { action }),
   })
   return await response.json()
 }
@@ -87,6 +88,27 @@ export async function loadStationMap(): Promise<any> {
 export async function loadRedTidePanel(): Promise<any> {
   const response = await request('/api/analysis/red-tide-panel')
   if (!response.ok) throw new Error('赤潮预警数据读取失败')
+  return await response.json()
+}
+
+/** 复测覆盖图幅清单 */
+export async function loadRetestMaps(): Promise<any> {
+  const response = await request('/api/analysis/retest-coverage')
+  if (!response.ok) throw new Error('复测图幅清单读取失败')
+  return await response.json()
+}
+
+/** 复测覆盖工作视图：已测/缺测/待办/冲突/历史圈选 */
+export async function loadRetestCoverage(mapId: string): Promise<any> {
+  const response = await request(`/api/analysis/retest-coverage/${encodeURIComponent(mapId)}`)
+  if (!response.ok) throw new Error('复测覆盖视图读取失败')
+  return await response.json()
+}
+
+/** 水质工作台按当班查询可领取/已领取的复测派单 */
+export async function loadShiftOrders(shift: string): Promise<any> {
+  const response = await request(`/api/analysis/retest-orders?shift=${encodeURIComponent(shift)}`)
+  if (!response.ok) throw new Error('当班复测派单读取失败')
   return await response.json()
 }
 

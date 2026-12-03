@@ -8,8 +8,11 @@ import {
   runAction as applyAction,
   loadStationMap,
   loadRedTidePanel,
+  loadRetestMaps,
+  loadRetestCoverage,
+  loadShiftOrders,
 } from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import type { EntryRow, RetestCoverageView, RetestMapSummary, ShiftOrders } from '@/data/types'
 
 export function useWorkbench(moduleKey: string) {
   const meta = moduleMeta(moduleKey)
@@ -26,6 +29,15 @@ export function useWorkbench(moduleKey: string) {
   const stationMapData = ref<any>(null)
   const redTideData = ref<any>(null)
   const redTideRisk = ref<string>('low')
+
+  // 复测覆盖工作视图
+  const retestMaps = ref<RetestMapSummary[]>([])
+  const retestMapId = ref<string>('')
+  const retestView = ref<RetestCoverageView | null>(null)
+
+  // 水质工作台当班复测派单
+  const shiftName = ref<string>('')
+  const shiftOrders = ref<ShiftOrders | null>(null)
 
   const stats = computed(() => [
     { label: meta.metrics[0], value: total.value },
@@ -96,6 +108,7 @@ export function useWorkbench(moduleKey: string) {
       if (!result.ok) throw new Error(result.message)
       showCreate.value = false
       await reload()
+      await loadPanelData()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '登记失败'
     } finally {
@@ -106,11 +119,41 @@ export function useWorkbench(moduleKey: string) {
   async function runAction(action: string, row: EntryRow) {
     errorMessage.value = ''
     try {
-      const result = await applyAction(meta.key, Number(row.id), action)
+      let remark: string | undefined
+      if (meta.key === 'retest_coverage' && action === '领取派单') {
+        const shift = window.prompt('请输入领取班组（如：甲班）', '')
+        if (shift === null) return
+        remark = shift.trim()
+      }
+      const result = await applyAction(meta.key, Number(row.id), action, remark)
       if (!result.ok) throw new Error(result.message)
       await reload()
+      await loadPanelData()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '操作失败'
+    }
+  }
+
+  async function loadRetestView(mapId?: string) {
+    if (mapId !== undefined) retestMapId.value = mapId
+    if (!retestMapId.value) {
+      retestView.value = null
+      return
+    }
+    retestView.value = await loadRetestCoverage(retestMapId.value)
+  }
+
+  async function queryShiftOrders() {
+    errorMessage.value = ''
+    const shift = shiftName.value.trim()
+    if (!shift) {
+      shiftOrders.value = null
+      return
+    }
+    try {
+      shiftOrders.value = await loadShiftOrders(shift)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : '当班派单读取失败'
     }
   }
 
@@ -125,6 +168,16 @@ export function useWorkbench(moduleKey: string) {
         redTideData.value = await loadRedTidePanel()
         const risk = redTideData.value?.overall_risk
         redTideRisk.value = risk === '高' ? 'high' : risk === '中' ? 'medium' : 'low'
+      } catch { /* 面板数据可选加载 */ }
+    }
+    if (meta.key === 'retest_coverage') {
+      try {
+        const maps = await loadRetestMaps()
+        retestMaps.value = maps?.图幅 ?? []
+        if (!retestMapId.value || !retestMaps.value.some((m) => m.图幅编号 === retestMapId.value)) {
+          retestMapId.value = retestMaps.value[0]?.图幅编号 ?? ''
+        }
+        await loadRetestView()
       } catch { /* 面板数据可选加载 */ }
     }
   }
@@ -161,6 +214,11 @@ export function useWorkbench(moduleKey: string) {
     stationMapData,
     redTideData,
     redTideRisk,
+    retestMaps,
+    retestMapId,
+    retestView,
+    shiftName,
+    shiftOrders,
     stats,
     stationChains,
     statusSummary,
@@ -170,6 +228,8 @@ export function useWorkbench(moduleKey: string) {
     openCreate,
     submitCreate,
     runAction,
+    loadRetestView,
+    queryShiftOrders,
     reload,
   }
 }

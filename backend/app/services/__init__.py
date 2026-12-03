@@ -9,6 +9,7 @@ from app.services.benthos_survey import BenthosSurveyService
 from app.services.sediment_analysis import SedimentAnalysisService
 from app.services.nutrient_monitor import NutrientMonitorService
 from app.services.red_tide_alert import RedTideAlertService
+from app.services.retest_coverage import RetestCoverageService
 from app.services.meteorological_obs import MeteorologicalObsService
 from app.services.current_measure import CurrentMeasureService
 from app.services.biodiversity_index import BiodiversityIndexService
@@ -29,6 +30,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "sediment_analysis": SedimentAnalysisService(),
     "nutrient_monitor": NutrientMonitorService(),
     "red_tide_alert": RedTideAlertService(),
+    "retest_coverage": RetestCoverageService(),
     "meteorological_obs": MeteorologicalObsService(),
     "current_measure": CurrentMeasureService(),
     "biodiversity_index": BiodiversityIndexService(),

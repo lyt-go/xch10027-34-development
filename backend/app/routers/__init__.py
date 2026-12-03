@@ -3,4 +3,6 @@ from __future__ import annotations
 
 from app.routers import resource, analysis, stats
 
-ROUTERS = [resource, analysis, stats]
+# analysis / stats 是固定前缀，必须先于资源路由注册，
+# 否则 /api/analysis/* 会被 /api/{module}/{entry_id} 抢先匹配。
+ROUTERS = [analysis, stats, resource]

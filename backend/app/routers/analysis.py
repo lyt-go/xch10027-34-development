@@ -31,6 +31,39 @@ def red_tide_panel() -> dict:
     return CrossModule.red_tide_panel(store)
 
 
+@router.get("/retest-coverage")
+def retest_coverage_maps() -> dict:
+    """复测覆盖图幅清单：各图幅的派单总量与待办量"""
+    rows = store.rows("retest_coverage")
+    maps: dict[str, dict] = {}
+    for o in rows:
+        map_id = str(o.get("图幅编号") or "")
+        if not map_id:
+            continue
+        summary = maps.setdefault(map_id, {
+            "图幅编号": map_id, "关联海域": o.get("关联海域", ""),
+            "派单": 0, "已覆盖": 0, "待办": 0,
+        })
+        summary["派单"] += 1
+        if o.get("status") == "已覆盖":
+            summary["已覆盖"] += 1
+        if o.get("status") in ("待领取", "已领取"):
+            summary["待办"] += 1
+    return {"图幅": list(maps.values()), "总数": len(maps)}
+
+
+@router.get("/retest-coverage/{map_id}")
+def retest_coverage_view(map_id: str = Path(...)) -> dict:
+    """复测覆盖工作视图：核对已测范围、余下范围、待办与历史圈选"""
+    return CrossModule.retest_coverage_view(store, map_id)
+
+
+@router.get("/retest-orders")
+def retest_orders(shift: str = Query(..., description="领取班组")) -> dict:
+    """水质监测接口按当班查询可继续领取或回填的海区复测派单"""
+    return CrossModule.retest_orders_for_shift(store, shift)
+
+
 @router.get("/chain/station-to-redtide")
 def chain_station_redtide(station_name: str = Query(..., description="站点名称")) -> dict:
     """链路1: 站点→水质→营养盐→赤潮预警"""

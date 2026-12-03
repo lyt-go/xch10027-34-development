@@ -1,4 +1,100 @@
 /** 海洋监测数据看板、赤潮预警、站点地图等前端组件的类型定义 */
+
+/** 工作台模块配置 */
+export type ModuleMeta = {
+  key: string
+  name: string
+  entity: string
+  desc: string
+  fields: string[]
+  statuses: string[]
+  actions: string[]
+  hold: unknown
+  actionTargets: Record<string, string>
+  metrics: string[]
+}
+
+/** 业务记录行：字段名由模块配置决定，这里只约束必有 id */
+export type EntryRow = Record<string, any> & { id: number | string }
+
+export type ActionResult = {
+  ok: boolean
+  message: string
+  entry?: EntryRow | null
+}
+
+export type PageResult = {
+  items: EntryRow[]
+  total: number
+  page: number
+  size: number
+}
+
+export type OverviewResult = {
+  cards: { label: string; value: number }[]
+  modules: { name: string; created: number; pending: number; abnormal: number }[]
+}
+
+/** 复测覆盖图幅清单项 */
+export type RetestMapSummary = {
+  图幅编号: string
+  关联海域: string
+  派单: number
+  已覆盖: number
+  待办: number
+}
+
+/** 复测覆盖工作视图 */
+export type RetestCoverageView = {
+  图幅编号: string
+  关联海域: string
+  当前图幅: string
+  图幅版本: string[]
+  派单总数: number
+  已测范围: {
+    圈选范围: string
+    采样时段: string
+    图幅版本: string
+    派单编号: string
+    采用者: string
+    水质样本: number | null
+  }[]
+  余下范围: { 圈选范围: string; 图幅版本: string; 采样时段: string; status: string }[]
+  待办: {
+    派单编号: string
+    圈选范围: string
+    图幅版本: string
+    采样时段: string
+    status: string
+    领取班组: string
+  }[]
+  冲突派单: {
+    派单编号: string
+    圈选范围: string
+    图幅版本: string
+    采样时段: string
+    领取班组: string
+    status: string
+  }[]
+  历史圈选: {
+    派单编号: string
+    图幅版本: string
+    圈选范围: string
+    采样时段: string
+    领取班组: string
+    status: string
+    采用者: string
+    采用样本: number | null
+  }[]
+}
+
+/** 水质工作台当班复测派单 */
+export type ShiftOrders = {
+  班组: string
+  当班派单: EntryRow[]
+  可领取: EntryRow[]
+}
+
 export type DashboardData = {
   system: string
   version: string
